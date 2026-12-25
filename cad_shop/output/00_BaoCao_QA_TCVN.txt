@@ -1,13 +1,13 @@
-================================================================================
-BÁO CÁO QA HỒ SƠ BẢN VẼ THI CÔNG TCVN — KHU THỂ THAO & QUẢNG TRƯỜNG SỰ KIỆN KTX ĐHQG-HCM (130×76m)
-================================================================================
-[ĐẠT] 01_KT01_MatBang_TongThe.dxf | entities=257 | dims=16 | hatches=5 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 02_KT02_MatCat_Doc_Ngang_ToanKhu.dxf | entities=165 | dims=24 | hatches=12 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 03_KT03_MatDung_MatCat_SanKhau.dxf | entities=150 | dims=14 | hatches=6 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 04_KT04_Shop_NhaVeSinh_WC.dxf | entities=179 | dims=15 | hatches=13 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 05_KT05_Shop_TramSacEV_BieuTuong.dxf | entities=114 | dims=12 | hatches=7 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 06_KC01_ChiTiet_CauTao_NenSan_Muong.dxf | entities=169 | dims=22 | hatches=18 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 07_KC02_KetCau_Mong_SanKhau_KhanDai.dxf | entities=112 | dims=14 | hatches=7 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
-[ĐẠT] 08_ME01_Dien_EV_ThoatNuoc_BOQ.dxf | entities=142 | dims=2 | hatches=0 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
---------------------------------------------------------------------------------
-[ĐẠT] MASTER KhuTheThao_SuKien_KTX_130x76m_FULL_8BanVe_1File.dxf | entities=1288 | dims=119 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+==================================================================================
+BÁO CÁO QA HỒ SƠ BẢN VẼ THI CÔNG TCVN (REV 02 - ĐÃ THẨM TRA 5 KS) — KHU THỂ THAO & QUẢNG TRƯỜNG SỰ KIỆN KTX ĐHQG-HCM (130×76m)
+==================================================================================
+[ĐẠT] 01_KT01_MatBang_TongThe.dxf | entities=541 | dims=23 | hatches=5 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 02_KT02_MatCat_Doc_Ngang_ToanKhu.dxf | entities=232 | dims=24 | hatches=13 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 03_KT03_MatDung_MatCat_SanKhau.dxf | entities=260 | dims=14 | hatches=7 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 04_KT04_Shop_NhaVeSinh_WC.dxf | entities=253 | dims=15 | hatches=31 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 05_KT05_Shop_TramSacEV_BieuTuong.dxf | entities=144 | dims=15 | hatches=9 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 06_KC01_ChiTiet_CauTao_NenSan_Muong.dxf | entities=182 | dims=18 | hatches=17 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 07_KC02_KetCau_Mong_SanKhau_KhanDai.dxf | entities=183 | dims=13 | hatches=7 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+[ĐẠT] 08_ME01_Dien_EV_ThoatNuoc_BOQ.dxf | entities=202 | dims=2 | hatches=0 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0
+----------------------------------------------------------------------------------
+[ĐẠT] MASTER KhuTheThao_SuKien_KTX_130x76m_FULL_8BanVe_1File.dxf | entities=1997 | dims=124 | dup=0 | open_walls=0 | text_overlaps=0 | dxf_audit=0

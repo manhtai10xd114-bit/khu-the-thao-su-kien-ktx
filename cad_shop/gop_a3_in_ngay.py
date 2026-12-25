@@ -43,8 +43,8 @@ def merge_dxf_to_a3(entries: List[Tuple[Path, str, int]], output_path: Path) -> 
     master.header["$INSUNITS"] = 4
     master.header["$MEASUREMENT"] = 1
     master.header["$LWDISPLAY"] = 1
-    master.header["$PSLTSCALE"] = 0
-    master.header["$LTSCALE"] = 50.0
+    master.header["$PSLTSCALE"] = 1
+    master.header["$LTSCALE"] = 0.5
 
     for name, color, ltype, lw, _ in TCVN_LAYERS:
         if name in master.layers:

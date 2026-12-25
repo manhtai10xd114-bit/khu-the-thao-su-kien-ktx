@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tcvn_cad_core.py — Thư viện Python lõi (ezdxf) dựng bản vẽ CAD chuẩn TCVN."""
+"""tcvn_cad_core.py — Thư viện CAD chuẩn TCVN (Rev 02: Nâng cấp nét in kiến trúc CTB trắng, bóng trục nét liền, chống tràn khung tên)."""
 
 import math
 import os
@@ -42,7 +42,7 @@ class TCVNDrawingBuilder:
         self.roles = roles or [
             ("CHỦ TRÌ", "KTS. CHỦ TRÌ"),
             ("THIẾT KẾ", "KS. THIẾT KẾ"),
-            ("KIỂM TRA", "KS. KIỂM TRA"),
+            ("THẨM TRA", "HỘI ĐỒNG 5 KS"),
         ]
 
         self.doc = ezdxf.new("R2010", setup=True)
@@ -60,15 +60,15 @@ class TCVNDrawingBuilder:
         h["$INSUNITS"] = 4
         h["$MEASUREMENT"] = 1
         h["$LWDISPLAY"] = 1
-        h["$PSLTSCALE"] = 0
-        h["$LTSCALE"] = float(self.scale) * 0.5
+        h["$PSLTSCALE"] = 1
+        h["$LTSCALE"] = float(self.scale) * 0.45
         h["$DIMSCALE"] = 1.0
 
     def _configure_linetypes(self) -> None:
         lt = self.doc.linetypes
         if "CENTER" in lt:
             lt.remove("CENTER")
-        lt.add("CENTER", pattern=[32.0, 20.0, -4.0, 4.0, -4.0], description="Center ____ _ ____")
+        lt.add("CENTER", pattern=[30.0, 18.0, -4.0, 4.0, -4.0], description="Center ____ _ ____")
         if "DASHED" in lt:
             lt.remove("DASHED")
         lt.add("DASHED", pattern=[12.0, 8.0, -4.0], description="Dashed __ __ __")
@@ -93,8 +93,8 @@ class TCVNDrawingBuilder:
             self.doc.dimstyles.remove(ds_name)
         self.dimstyle_name = ds_name
 
-        dim_txt_mm = 1.75 if self.scale <= 25 else 2.15
-        dim_tick_mm = 0.95 if self.scale <= 25 else 1.25
+        dim_txt_mm = 1.65 if self.scale <= 25 else 2.05
+        dim_tick_mm = 0.90 if self.scale <= 25 else 1.15
         self.doc.dimstyles.add(
             ds_name,
             dxfattribs={
@@ -102,9 +102,9 @@ class TCVNDrawingBuilder:
                 "dimtxt": dim_txt_mm * s,
                 "dimasz": dim_tick_mm * s,
                 "dimtsz": dim_tick_mm * s,
-                "dimexe": 1.1 * s,
-                "dimexo": 1.0 * s,
-                "dimgap": 0.55 * s,
+                "dimexe": 1.0 * s,
+                "dimexo": 0.9 * s,
+                "dimgap": 0.50 * s,
                 "dimtad": 1,
                 "dimtih": 0,
                 "dimtoh": 0,
@@ -149,7 +149,6 @@ class TCVNDrawingBuilder:
         if len(clean_pts) < 3:
             return None
         n = len(clean_pts)
-        # Prevent any duplicate segment inside closed polys against already registered segments
         all_dup = True
         for i in range(n):
             k = self._seg_key(layer, clean_pts[i], clean_pts[(i + 1) % n])
@@ -171,33 +170,31 @@ class TCVNDrawingBuilder:
     def add_rect(self, x, y, w, h, layer="2_TUONG", linetype=None, color=None, lineweight=None):
         return self.add_closed_poly(
             [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
-            layer=layer,
-            linetype=linetype,
-            color=color,
-            lineweight=lineweight,
+            layer=layer, linetype=linetype, color=color, lineweight=lineweight,
         )
 
-    def add_open_poly(self, pts, layer="3_THAY", linetype=None, color=None):
+    def add_open_poly(self, pts, layer="3_THAY", linetype=None, color=None, lineweight=None):
         pts_l = [tuple(p) for p in pts]
         if len(pts_l) < 2:
             return None
-        # Add segment by segment via add_line so OVERKILL deduplicates cleanly
         out = []
         for i in range(len(pts_l) - 1):
-            e = self.add_line(pts_l[i], pts_l[i + 1], layer=layer, linetype=linetype, color=color)
+            e = self.add_line(pts_l[i], pts_l[i + 1], layer=layer, linetype=linetype, color=color, lineweight=lineweight)
             if e is not None:
                 out.append(e)
         return out
 
-    def add_circle(self, center, radius, layer="3_THAY", linetype=None, color=None):
+    def add_circle(self, center, radius, layer="3_THAY", linetype="CONTINUOUS", color=None, lineweight=None):
         attribs = {"layer": layer}
         if linetype:
             attribs["linetype"] = linetype
         if color is not None:
             attribs["color"] = color
+        if lineweight is not None:
+            attribs["lineweight"] = lineweight
         return self.msp.add_circle(center, radius, dxfattribs=attribs)
 
-    def add_arc(self, center, radius, start_deg, end_deg, layer="3_THAY", linetype=None, color=None):
+    def add_arc(self, center, radius, start_deg, end_deg, layer="3_THAY", linetype="CONTINUOUS", color=None):
         attribs = {"layer": layer}
         if linetype:
             attribs["linetype"] = linetype
@@ -221,10 +218,12 @@ class TCVNDrawingBuilder:
         return hatch
 
     def add_hatch_rect(self, x, y, w, h, pattern="ANSI31", scale=None, angle=0.0, layer="5_HATCH", solid=False, color=None):
-        return self.add_hatch_poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
-                                   pattern=pattern, scale=scale, angle=angle, layer=layer, solid=solid, color=color)
+        return self.add_hatch_poly(
+            [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
+            pattern=pattern, scale=scale, angle=angle, layer=layer, solid=solid, color=color,
+        )
 
-    def add_text(self, text, pos, height_paper_mm=2.4, layer="4_DIM_TEXT", align=TextEntityAlignment.MIDDLE_CENTER, rotation=0.0, color=None):
+    def add_text(self, text, pos, height_paper_mm=2.2, layer="4_DIM_TEXT", align=TextEntityAlignment.MIDDLE_CENTER, rotation=0.0, color=None):
         attribs = {"layer": layer, "style": "TCVN_ARIAL", "height": height_paper_mm * self.scale, "rotation": rotation}
         if color is not None:
             attribs["color"] = color
@@ -264,13 +263,52 @@ class TCVNDrawingBuilder:
         for i in range(len(ys) - 1):
             self.add_dim_v(ys[i], ys[i + 1], x_base, x_dim)
 
-    def add_grid_bubble(self, center, label, radius_paper=3.6):
-        self.add_circle(center, radius_paper * self.scale, layer="1_TRUC")
-        self.add_text(label, center, height_paper_mm=2.6, layer="1_TRUC")
+    def add_grid_bubble(self, center, label, radius_paper=3.1):
+        """Bóng trục nét liền mảnh chuẩn TCVN."""
+        self.add_circle(center, radius_paper * self.scale, layer="1_TRUC", linetype="CONTINUOUS")
+        self.add_text(label, center, height_paper_mm=2.25, layer="1_TRUC")
 
-    def add_elevation_mark(self, x_point, y_level, label, direction="right", tail_paper=13.5):
+    def add_tree_plan(self, cx, cy, r_mm=1800.0):
+        """Block cây xanh kiến trúc trên mặt bằng (vòng tán + tán trong + tâm gốc)."""
+        self.add_circle((cx, cy), r_mm, layer="3_THAY", color=3)
+        self.add_circle((cx, cy), r_mm * 0.22, layer="3_THAY", color=3)
+        for k in range(6):
+            a0 = k * 60.0 + 10.0
+            self.add_arc((cx, cy), r_mm * 0.68, a0, a0 + 36.0, layer="3_THAY", color=3)
+
+    def add_tree_elev(self, cx, y0, h_mm=6200.0):
+        """Cây xanh kiến trúc trên mặt đứng / mặt cắt."""
+        self.add_line((cx, y0), (cx, y0 + h_mm * 0.55), layer="3_THAY", color=3)
+        self.add_line((cx, y0 + h_mm * 0.36), (cx - h_mm * 0.16, y0 + h_mm * 0.50), layer="3_THAY", color=3)
+        self.add_line((cx, y0 + h_mm * 0.42), (cx + h_mm * 0.15, y0 + h_mm * 0.55), layer="3_THAY", color=3)
+        self.add_circle((cx, y0 + h_mm * 0.66), h_mm * 0.32, layer="3_THAY", color=3)
+        self.add_circle((cx - h_mm * 0.22, y0 + h_mm * 0.56), h_mm * 0.20, layer="3_THAY", color=3)
+        self.add_circle((cx + h_mm * 0.22, y0 + h_mm * 0.56), h_mm * 0.20, layer="3_THAY", color=3)
+
+    def add_rebar_dot(self, cx, cy, r_mm=16.0):
+        """Chấm cốt thép cắt ngang màu đỏ chuẩn kết cấu."""
+        self.add_circle((cx, cy), r_mm, layer="2_TUONG", color=1, lineweight=35)
+        self.add_circle((cx, cy), r_mm * 0.45, layer="2_TUONG", color=1, lineweight=35)
+
+    def add_v_logo_vector(self, cx, cy, w, h, color_left=4, color_right=141):
+        """Vẽ biểu tượng V-wave chuẩn KTX&ĐTĐH dạng vector sắc nét trên bản vẽ CAD."""
+        # 5 dải chéo trái xanh dương
+        for i in range(5):
+            x_top = cx - w * 0.48 + i * (w * 0.12)
+            x_bot = cx - w * 0.12 + i * (w * 0.085)
+            y_top = cy + h * 0.44
+            y_bot = cy - h * 0.44 + i * (h * 0.145)
+            self.add_line((x_top, y_top), (x_bot, y_bot), layer="3_THAY", color=color_left, lineweight=30)
+        # 5 dải sóng ngang phải xanh navy
+        for i in range(5):
+            yy = cy - h * 0.36 + i * (h * 0.165)
+            xl = cx - w * 0.06 + i * (w * 0.07)
+            xr = cx + w * 0.46
+            self.add_line((xl, yy), (xr, yy), layer="3_THAY", color=color_right, lineweight=30)
+
+    def add_elevation_mark(self, x_point, y_level, label, direction="right", tail_paper=13.0):
         s = float(self.scale)
-        h_tri = w_tri = 2.2 * s
+        h_tri = w_tri = 2.0 * s
         tail = tail_paper * s
         p_tip = (x_point, y_level)
         p_l = (x_point - w_tri, y_level + h_tri)
@@ -278,53 +316,50 @@ class TCVNDrawingBuilder:
         p_r = (x_point + w_tri, y_level + h_tri)
         if direction == "right":
             p_end = (x_point + tail, y_level + h_tri)
-            t_pos = (x_point + w_tri + 0.9 * s, y_level + h_tri + 0.9 * s)
+            t_pos = (x_point + w_tri + 0.8 * s, y_level + h_tri + 0.8 * s)
             align = TextEntityAlignment.BOTTOM_LEFT
             self.add_hatch_poly([p_tip, p_m, p_r], layer="4_DIM_TEXT", solid=True, color=141)
         else:
             p_end = (x_point - tail, y_level + h_tri)
-            t_pos = (x_point - w_tri - 0.9 * s, y_level + h_tri + 0.9 * s)
+            t_pos = (x_point - w_tri - 0.8 * s, y_level + h_tri + 0.8 * s)
             align = TextEntityAlignment.BOTTOM_RIGHT
             self.add_hatch_poly([p_tip, p_l, p_m], layer="4_DIM_TEXT", solid=True, color=141)
         self.add_line(p_l, p_tip, layer="4_DIM_TEXT")
         self.add_line(p_tip, p_r, layer="4_DIM_TEXT")
         self.add_line(p_l, p_r, layer="4_DIM_TEXT")
         self.add_line(p_r if direction == "right" else p_l, p_end, layer="4_DIM_TEXT")
-        self.add_text(label, t_pos, height_paper_mm=1.85, layer="4_DIM_TEXT", align=align)
+        self.add_text(label, t_pos, height_paper_mm=1.75, layer="4_DIM_TEXT", align=align)
 
-    def add_leader(self, p_target, p_elbow, p_end, text, text_height_paper=1.65, above=True):
+    def add_leader(self, p_target, p_elbow, p_end, text, text_height_paper=1.55, above=True):
         s = float(self.scale)
-        self.add_circle(p_target, 0.45 * s, layer="4_DIM_TEXT")
+        self.add_circle(p_target, 0.42 * s, layer="4_DIM_TEXT")
         self.add_line(p_target, p_elbow, layer="4_DIM_TEXT")
         self.add_line(p_elbow, p_end, layer="4_DIM_TEXT")
-        dy = (0.9 * s) if above else (-0.9 * s)
+        dy = (0.85 * s) if above else (-0.85 * s)
         if p_end[0] >= p_elbow[0]:
-            pos = (p_elbow[0] + 0.8 * s, p_elbow[1] + dy)
+            pos = (p_elbow[0] + 0.7 * s, p_elbow[1] + dy)
             align = TextEntityAlignment.BOTTOM_LEFT if above else TextEntityAlignment.TOP_LEFT
         else:
-            pos = (p_elbow[0] - 0.8 * s, p_elbow[1] + dy)
+            pos = (p_elbow[0] - 0.7 * s, p_elbow[1] + dy)
             align = TextEntityAlignment.BOTTOM_RIGHT if above else TextEntityAlignment.TOP_RIGHT
         self.add_text(text, pos, height_paper_mm=text_height_paper, layer="4_DIM_TEXT", align=align)
 
     def add_section_marker(self, p1, p2, label, arrow_dir="left"):
-        """Vẽ ký hiệu đường cắt TCVN có mũi tên hướng nhìn và tên mặt cắt."""
         s = float(self.scale)
         self.add_line(p1, p2, layer="1_TRUC", linetype="CENTER")
         dx, dy = p2[0] - p1[0], p2[1] - p1[1]
         L = math.hypot(dx, dy) or 1.0
         ux, uy = dx / L, dy / L
-        # Perpendicular vector
         nx, ny = (-uy, ux) if arrow_dir == "left" else (uy, -ux)
-        bar = 4.5 * s
-        arr = 3.2 * s
+        bar = 4.2 * s
+        arr = 3.0 * s
         for pt, sign in ((p1, 1), (p2, -1)):
             e = (pt[0] + sign * ux * bar, pt[1] + sign * uy * bar)
             self.add_line(pt, e, layer="2_TUONG", lineweight=50)
             a_tip = (pt[0] + nx * arr, pt[1] + ny * arr)
-            self.add_line(pt, a_tip, layer="1_TRUC")
-            # Label slightly outside tip
-            lbl_pos = (a_tip[0] + nx * 2.4 * s, a_tip[1] + ny * 2.4 * s)
-            self.add_text(label, lbl_pos, height_paper_mm=2.5, layer="1_TRUC")
+            self.add_line(pt, a_tip, layer="1_TRUC", linetype="CONTINUOUS")
+            lbl_pos = (a_tip[0] + nx * 2.2 * s, a_tip[1] + ny * 2.2 * s)
+            self.add_text(label, lbl_pos, height_paper_mm=2.3, layer="1_TRUC")
 
     def add_tcvn_a3_frame(self) -> None:
         s = float(self.scale)
@@ -332,7 +367,8 @@ class TCVNDrawingBuilder:
         self.add_rect(0, 0, w, h, layer="0_KHUNG", lineweight=13)
         self.add_rect(ml, mo, w - ml - mo, h - 2 * mo, layer="0_KHUNG", lineweight=50)
 
-        tb_w, tb_h = 140.0 * s, 32.0 * s
+        # Khung tên TCVN 7285:2003 mở rộng ô tên bản vẽ thành 76mm để chữ tiếng Việt rộng rãi không bao giờ chạm vách
+        tb_w, tb_h = 152.0 * s, 32.0 * s
         tb_x, tb_y = w - mo - tb_w, mo
         self.add_rect(tb_x, tb_y, tb_w, tb_h, layer="0_KHUNG", lineweight=50)
 
@@ -342,32 +378,35 @@ class TCVNDrawingBuilder:
         self.add_line((tb_x, y_row1), (tb_x + tb_w, y_row1), layer="0_KHUNG", lineweight=35)
         self.add_line((x_col1, tb_y), (x_col1, y_row1), layer="0_KHUNG", lineweight=35)
         self.add_line((x_col2, tb_y), (x_col2, y_row1), layer="0_KHUNG", lineweight=35)
-        self.add_line((tb_x + 18.0 * s, tb_y), (tb_x + 18.0 * s, y_row1), layer="0_KHUNG", lineweight=18)
+        self.add_line((tb_x + 17.0 * s, tb_y), (tb_x + 17.0 * s, y_row1), layer="0_KHUNG", lineweight=18)
         for i in (1, 2):
             yy = tb_y + i * (25.0 / 3.0) * s
             self.add_line((tb_x, yy), (x_col1, yy), layer="0_KHUNG", lineweight=18)
         self.add_line((x_col2, tb_y + 16.5 * s), (tb_x + tb_w, tb_y + 16.5 * s), layer="0_KHUNG", lineweight=18)
         self.add_line((x_col2, tb_y + 8.2 * s), (tb_x + tb_w, tb_y + 8.2 * s), layer="0_KHUNG", lineweight=18)
 
-        self.add_text(f"CÔNG TRÌNH: {self.project_name}", (tb_x + tb_w / 2.0, tb_y + 28.5 * s), height_paper_mm=2.0, layer="0_KHUNG")
+        proj_txt = f"CÔNG TRÌNH: {self.project_name}"
+        h_proj = min(1.9, 142.0 / max(1.0, len(proj_txt) * 0.78))
+        self.add_text(proj_txt, (tb_x + tb_w / 2.0, tb_y + 28.5 * s), height_paper_mm=h_proj, layer="0_KHUNG")
         row_h = (25.0 / 3.0) * s
         for idx, (role, person) in enumerate(self.roles[:3]):
             yc = tb_y + (2 - idx + 0.5) * row_h
-            self.add_text(role, (tb_x + 9.0 * s, yc), height_paper_mm=1.65, layer="4_DIM_TEXT")
-            self.add_text(person, (tb_x + 30.0 * s, yc), height_paper_mm=1.6, layer="4_DIM_TEXT")
+            self.add_text(role, (tb_x + 8.5 * s, yc), height_paper_mm=1.55, layer="4_DIM_TEXT")
+            self.add_text(person, (tb_x + 29.5 * s, yc), height_paper_mm=1.50, layer="4_DIM_TEXT")
 
         xm = (x_col1 + x_col2) / 2.0
-        self.add_text("TÊN BẢN VẼ:", (xm, tb_y + 21.2 * s), height_paper_mm=1.6, layer="4_DIM_TEXT")
-        h_title = min(1.85, 58.0 / max(1.0, len(self.drawing_title) * 0.62))
+        mid_w_mm = 70.0
+        self.add_text("TÊN BẢN VẼ (REV 02 — THẨM TRA 5 KS):", (xm, tb_y + 21.3 * s), height_paper_mm=1.45, layer="4_DIM_TEXT")
+        h_title = min(1.80, mid_w_mm / max(1.0, len(self.drawing_title) * 0.80))
         self.add_text(self.drawing_title, (xm, tb_y + 13.8 * s), height_paper_mm=h_title, layer="0_KHUNG")
         if self.subtitle:
-            h_sub = min(1.35, 58.0 / max(1.0, len(self.subtitle) * 0.56))
-            self.add_text(self.subtitle, (xm, tb_y + 6.5 * s), height_paper_mm=h_sub, layer="4_DIM_TEXT")
+            h_sub = min(1.25, mid_w_mm / max(1.0, len(self.subtitle) * 0.76))
+            self.add_text(self.subtitle, (xm, tb_y + 6.3 * s), height_paper_mm=h_sub, layer="4_DIM_TEXT")
 
         xr = x_col2 + 17.0 * s
-        self.add_text(f"TỶ LỆ: 1:{self.scale}", (xr, tb_y + 20.8 * s), height_paper_mm=1.9, layer="4_DIM_TEXT")
-        self.add_text(f"BẢN VẼ: {self.drawing_code}", (xr, tb_y + 12.4 * s), height_paper_mm=2.2, layer="0_KHUNG")
-        self.add_text(f"A3 | {datetime.now().strftime('%d/%m/%Y')}", (xr, tb_y + 4.1 * s), height_paper_mm=1.6, layer="4_DIM_TEXT")
+        self.add_text(f"TỶ LỆ: 1:{self.scale}", (xr, tb_y + 20.8 * s), height_paper_mm=1.8, layer="4_DIM_TEXT")
+        self.add_text(f"BẢN VẼ: {self.drawing_code}", (xr, tb_y + 12.4 * s), height_paper_mm=2.1, layer="0_KHUNG")
+        self.add_text(f"A3 | {datetime.now().strftime('%d/%m/%Y')}", (xr, tb_y + 4.1 * s), height_paper_mm=1.5, layer="4_DIM_TEXT")
 
     def save(self, filepath: Path) -> None:
         filepath.parent.mkdir(parents=True, exist_ok=True)
@@ -490,6 +529,11 @@ def audit_dxf(dxf_path: Path) -> Dict[str, object]:
 
 
 def render_dxf_to_png(dxf_path: Path, png_path: Path, dpi: int = 220) -> None:
+    """
+    Xuất ảnh bản vẽ in A3 chuẩn Hồ sơ Thiết kế Kiến trúc (nền giấy trắng chuyên nghiệp,
+    bảng màu nét in CTB sắc nét: nét cắt đen đậm, trục/thép đỏ thẫm, thiết bị xanh dương,
+    cây xanh lá đậm, hatch xám nhạt thanh mảnh, chữ Unicode sắc nét).
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -510,21 +554,53 @@ def render_dxf_to_png(dxf_path: Path, png_path: Path, dpi: int = 220) -> None:
                 doc.styles.get("TCVN_ARIAL").dxf.font = os.path.basename(font_cand)
                 break
 
+    # Áp bảng màu in CTB chuẩn giấy trắng trên bản sao trong RAM (không làm thay đổi file DXF gốc!)
+    ctb_layer_rgb = {
+        "0_KHUNG":    (17, 24, 39),     # Đen than sắc nét (khung tên)
+        "1_TRUC":     (196, 30, 58),    # Đỏ kỹ thuật (trục & đường cắt)
+        "2_TUONG":    (15, 23, 42),     # Đen đậm (tường/kết cấu cắt qua)
+        "3_THAY":     (2, 102, 160),    # Xanh kiến trúc đậm (nét thấy, thiết bị, cửa)
+        "4_DIM_TEXT": (23, 66, 118),    # Xanh navy (Dim & chữ tiếng Việt cực dễ đọc)
+        "5_HATCH":    (138, 150, 166),  # Xám xanh mảnh (hatch vật liệu dịu mắt)
+    }
+    for lname, rgb in ctb_layer_rgb.items():
+        if lname in doc.layers:
+            doc.layers.get(lname).rgb = rgb
+
+    # Chuyển các entity override màu ACI (ví dụ cây xanh color=3, thép đỏ color=1, Tartan color=30) sang màu in CTB đẹp trên nền trắng
+    aci_to_rgb = {
+        1: (204, 24, 42),      # Đỏ thép/chống sét/PCCC
+        3: (22, 128, 60),      # Xanh lá cây cảnh quan
+        4: (3, 105, 161),      # Xanh dương kiến trúc
+        30: (194, 65, 12),     # Đỏ gạch Tartan / lam gỗ
+        141: (23, 66, 118),    # Navy đậm
+        8: (148, 163, 184),    # Xám mảnh
+    }
+    for e in doc.modelspace():
+        c = getattr(e.dxf, "color", 256)
+        if c in aci_to_rgb:
+            e.rgb = aci_to_rgb[c]
+    for blk in doc.blocks:
+        for e in blk:
+            c = getattr(e.dxf, "color", 256)
+            if c in aci_to_rgb:
+                e.rgb = aci_to_rgb[c]
+
     fig = plt.figure(figsize=(16.54, 11.69), dpi=dpi)
-    ax = fig.add_axes([0.01, 0.01, 0.98, 0.98])
-    ax.set_facecolor("#14181E")
-    fig.patch.set_facecolor("#14181E")
+    ax = fig.add_axes([0.008, 0.008, 0.984, 0.984])
+    ax.set_facecolor("#FFFFFF")
+    fig.patch.set_facecolor("#FFFFFF")
 
     ctx = RenderContext(doc)
     cfg = Configuration.defaults().with_changes(
         background_policy=BackgroundPolicy.CUSTOM,
-        custom_bg_color="#14181E",
+        custom_bg_color="#FFFFFF",
         color_policy=ColorPolicy.COLOR,
-        lineweight_scaling=1.25,
+        lineweight_scaling=1.35,
     )
     Frontend(ctx, MatplotlibBackend(ax), config=cfg).draw_layout(doc.modelspace(), finalize=True)
     ax.set_aspect("equal")
     ax.axis("off")
     png_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(str(png_path), dpi=dpi, facecolor="#14181E")
+    fig.savefig(str(png_path), dpi=dpi, facecolor="#FFFFFF")
     plt.close(fig)
